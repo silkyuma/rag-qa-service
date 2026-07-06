@@ -1,0 +1,85 @@
+spring:
+  application:
+    name: rag-qa-service
+  profiles:
+    active: ${SPRING_PROFILES_ACTIVE:local}
+  servlet:
+    multipart:
+      max-file-size: 25MB
+      max-request-size: 25MB
+  datasource:
+    url: ${SPRING_DATASOURCE_URL:jdbc:postgresql://localhost:5432/ragqa}
+    username: ${SPRING_DATASOURCE_USERNAME:ragqa}
+    password: ${SPRING_DATASOURCE_PASSWORD:ragqa}
+  jpa:
+    hibernate:
+      ddl-auto: update
+    open-in-view: false
+  ai:
+    vectorstore:
+      pgvector:
+        index-type: HNSW
+        distance-type: COSINE_DISTANCE
+        dimensions: ${EMBEDDING_DIMENSIONS:768}
+        initialize-schema: true
+
+server:
+  port: ${SERVER_PORT:8080}
+
+springdoc:
+  swagger-ui:
+    path: /swagger-ui.html
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info
+
+logging:
+  level:
+    com.umasharma.ragqa: INFO
+
+---
+# Local / zero-config profile: uses Ollama (free, runs on your machine) so
+# anyone cloning the repo can try it without an API key.
+spring:
+  config:
+    activate:
+      on-profile: local
+  ai:
+    ollama:
+      base-url: ${OLLAMA_BASE_URL:http://localhost:11434}
+      chat:
+        model: llama3.1
+      embedding:
+        model: nomic-embed-text
+
+---
+# OpenAI profile: set OPENAI_API_KEY and run with --spring.profiles.active=openai
+spring:
+  config:
+    activate:
+      on-profile: openai
+  ai:
+    openai:
+      api-key: ${OPENAI_API_KEY}
+      chat:
+        options:
+          model: gpt-4o-mini
+      embedding:
+        options:
+          model: text-embedding-3-small
+
+---
+# Production posture: real OAuth2/JWT auth. Point issuer-uri at your IdP
+# (Keycloak, Auth0, Azure AD / Entra ID, Okta, ...).
+spring:
+  config:
+    activate:
+      on-profile: prod
+  security:
+    oauth2:
+      resourceserver:
+        jwt:
+          issuer-uri: ${OAUTH2_ISSUER_URI}

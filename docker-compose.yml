@@ -1,0 +1,49 @@
+version: "3.8"
+
+services:
+  postgres:
+    image: pgvector/pgvector:pg16
+    container_name: ragqa-postgres
+    environment:
+      POSTGRES_DB: ragqa
+      POSTGRES_USER: ragqa
+      POSTGRES_PASSWORD: ragqa
+    ports:
+      - "5432:5432"
+    volumes:
+      - ragqa_pg_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ragqa"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  ollama:
+    image: ollama/ollama:latest
+    container_name: ragqa-ollama
+    ports:
+      - "11434:11434"
+    volumes:
+      - ragqa_ollama_data:/root/.ollama
+    # After first start, pull the models this project expects:
+    #   docker exec ragqa-ollama ollama pull llama3.1
+    #   docker exec ragqa-ollama ollama pull nomic-embed-text
+
+  app:
+    build: .
+    container_name: ragqa-app
+    depends_on:
+      postgres:
+        condition: service_healthy
+    environment:
+      SPRING_PROFILES_ACTIVE: local
+      SPRING_DATASOURCE_URL: jdbc:postgresql://postgres:5432/ragqa
+      SPRING_DATASOURCE_USERNAME: ragqa
+      SPRING_DATASOURCE_PASSWORD: ragqa
+      OLLAMA_BASE_URL: http://ollama:11434
+    ports:
+      - "8080:8080"
+
+volumes:
+  ragqa_pg_data:
+  ragqa_ollama_data:
